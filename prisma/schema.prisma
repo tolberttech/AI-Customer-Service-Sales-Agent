@@ -1,0 +1,791 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Identity (managed by Better Auth) ─────────────
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  isSuperAdmin  Boolean   @default(false)
+  suspendedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions    Session[]
+  accounts    Account[]
+  memberships Membership[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime
+  token     String   @unique
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+// ───────────── Tenancy ─────────────
+enum Role {
+  OWNER
+  ADMIN
+  MANAGER
+  STAFF
+}
+
+enum WorkspaceStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model Workspace {
+  id              String          @id @default(cuid())
+  slug            String          @unique
+  name            String
+  industry        String          @default("general")
+  about           String          @default("")
+  country         String          @default("NG")
+  currency        String          @default("NGN")
+  timezone        String          @default("Africa/Lagos")
+  phone           String?
+  email           String?
+  website         String?
+  address         String?
+  paymentInfo     String          @default("") // how end-customers pay this business
+  checkoutUrl     String?
+  hours           Json            @default("{}") // { mon: ["08:00","18:00"] | null, ... }
+  retentionDays   Int             @default(365)
+  humanIdleReturn Int             @default(0) // minutes of staff inactivity before AI resumes; 0 = never
+  allowOverage    Boolean         @default(false)
+  status          WorkspaceStatus @default(ACTIVE)
+  suspendedReason String?
+  onboardedAt     DateTime?
+  isDemo          Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  memberships  Membership[]
+  agents       Agent[]
+  subscription Subscription?
+}
+
+model Membership {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        Role      @default(STAFF)
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+}
+
+model Invitation {
+  id          String    @id @default(cuid())
+  workspaceId String
+  email       String
+  role        Role      @default(STAFF)
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, email])
+}
+
+// ───────────── Agents & knowledge ─────────────
+model Agent {
+  id                  String   @id @default(cuid())
+  workspaceId         String
+  workspace           Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  publicKey           String   @unique // identifies the website widget; not a secret
+  name                String
+  template            String   @default("custom")
+  personality         String   @default("")
+  tone                String   @default("friendly")
+  languages           String[] @default(["English"])
+  serviceInstructions String   @default("")
+  salesInstructions   String   @default("")
+  salesEnabled        Boolean  @default(true)
+  welcomeMessage      String   @default("Hello! How can I help you today?")
+  model               String   @default("auto") // auto | AiModel.id
+  monthlyReplyLimit   Int      @default(0) // 0 = only plan limit applies
+  escalation          Json     @default("{}")
+  widget              Json     @default("{}")
+  allowedDomains      String[] @default([])
+  enabled             Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  channels      Channel[]
+  conversations Conversation[]
+
+  @@index([workspaceId])
+}
+
+enum SourceType {
+  FILE
+  URL
+  FAQ
+  TEXT
+}
+
+enum SourceStatus {
+  PENDING
+  PROCESSING
+  READY
+  NEEDS_REVIEW
+  FAILED
+}
+
+model KnowledgeSource {
+  id          String       @id @default(cuid())
+  workspaceId String
+  type        SourceType
+  category    String       @default("general")
+  title       String
+  status      SourceStatus @default(PENDING)
+  error       String?
+  url         String?
+  content     String       @default("")
+  storageKey  String?
+  mimeType    String?
+  sizeBytes   Int          @default(0)
+  flags       String[]     @default([]) // reasons the source needs human review
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  chunks KnowledgeChunk[]
+
+  @@index([workspaceId, status])
+}
+
+model KnowledgeChunk {
+  id             String                       @id @default(cuid())
+  workspaceId    String
+  sourceId       String
+  source         KnowledgeSource              @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  ordinal        Int
+  content        String
+  embedding      Unsupported("vector(1536)")?
+  embeddingModel String?
+
+  @@index([workspaceId])
+  @@index([sourceId])
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  workspaceId String
+  kind        String   @default("product") // product | service
+  name        String
+  sku         String?
+  category    String   @default("")
+  description String   @default("")
+  benefits    String   @default("")
+  priceMinor  BigInt? // null = price on request
+  currency    String
+  stock       Int? // null = not tracked
+  url         String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([workspaceId, active])
+}
+
+// ───────────── Channels & conversations ─────────────
+enum ChannelType {
+  WEB
+  WHATSAPP
+  MESSENGER
+  INSTAGRAM
+  TELEGRAM
+  EMAIL
+}
+
+model Channel {
+  id          String      @id @default(cuid())
+  workspaceId String
+  agentId     String
+  agent       Agent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  type        ChannelType
+  name        String
+  externalId  String // WhatsApp phone_number_id, page id, bot id, mailbox
+  secretsEnc  String // AES-256-GCM encrypted JSON
+  enabled     Boolean     @default(true)
+  lastEventAt DateTime?
+  lastError   String?
+  createdAt   DateTime    @default(now())
+
+  @@unique([type, externalId])
+  @@index([workspaceId])
+}
+
+model Contact {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  name             String    @default("")
+  email            String?
+  phone            String?
+  company          String?
+  source           String    @default("website")
+  tags             String[]  @default([])
+  interests        String[]  @default([])
+  preferences      String    @default("")
+  marketingConsent Boolean   @default(false)
+  consentAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  identities    ContactIdentity[]
+  conversations Conversation[]
+  leads         Lead[]
+  orders        Order[]
+  quotations    Quotation[]
+  bookings      Booking[]
+
+  @@index([workspaceId, createdAt])
+}
+
+model ContactIdentity {
+  id          String      @id @default(cuid())
+  workspaceId String
+  contactId   String
+  contact     Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  type        ChannelType
+  externalId  String
+
+  @@unique([workspaceId, type, externalId])
+}
+
+enum ConversationStatus {
+  AI
+  WAITING // handover requested, no human yet
+  HUMAN
+  RESOLVED
+}
+
+model Conversation {
+  id               String             @id @default(cuid())
+  workspaceId      String
+  agentId          String
+  agent            Agent              @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  contactId        String
+  contact          Contact            @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  channelType      ChannelType        @default(WEB)
+  channelId        String?
+  status           ConversationStatus @default(AI)
+  assigneeId       String?
+  handoverReason   String?
+  handoverAt       DateTime?
+  visitorTokenHash String?
+  isTest           Boolean            @default(false)
+  unread           Boolean            @default(true)
+  unansweredCount  Int                @default(0)
+  topic            String?
+  sentiment        String?
+  intent           String?
+  isComplaint      Boolean            @default(false)
+  summary          String?
+  rating           Int?
+  lastCustomerAt   DateTime?
+  lastStaffAt      DateTime?
+  lastMessageAt    DateTime           @default(now())
+  createdAt        DateTime           @default(now())
+  resolvedAt       DateTime?
+
+  messages Message[]
+  notes    Note[]
+
+  @@index([workspaceId, status, lastMessageAt])
+  @@index([workspaceId, createdAt])
+  @@index([contactId])
+}
+
+enum MessageRole {
+  CUSTOMER
+  AI
+  STAFF
+  SYSTEM
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  workspaceId    String
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           MessageRole
+  content        String
+  staffId        String?
+  sources        Json         @default("[]")
+  tools          Json         @default("[]")
+  model          String?
+  latencyMs      Int?
+  answered       Boolean?
+  grounded       Int? // 0-100 evaluator score
+  externalId     String?
+  delivery       String       @default("sent") // sent | delivered | read | failed
+  deliveryError  String?
+  createdAt      DateTime     @default(now())
+
+  @@unique([conversationId, externalId])
+  @@index([conversationId, createdAt])
+  @@index([workspaceId, createdAt])
+  @@index([externalId])
+}
+
+model Note {
+  id             String       @id @default(cuid())
+  workspaceId    String
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  authorId       String
+  body           String
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
+}
+
+// ───────────── CRM & sales ─────────────
+enum LeadStage {
+  NEW
+  CONTACTED
+  INTERESTED
+  QUALIFIED
+  NEGOTIATION
+  CONVERTED
+  LOST
+}
+
+model Lead {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  contactId      String
+  contact        Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  conversationId String?
+  agentId        String?
+  title          String
+  stage          LeadStage @default(NEW)
+  score          Int       @default(0)
+  scoreReasons   String[]  @default([])
+  source         String    @default("website")
+  valueMinor     BigInt    @default(0)
+  currency       String
+  assigneeId     String?
+  aiGenerated    Boolean   @default(false)
+  lostReason     String?
+  convertedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  events LeadEvent[]
+  tasks  FollowUp[]
+
+  @@index([workspaceId, stage])
+  @@index([workspaceId, createdAt])
+}
+
+model LeadEvent {
+  id          String   @id @default(cuid())
+  workspaceId String
+  leadId      String
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actorId     String? // null = AI / automation
+  body        String
+  createdAt   DateTime @default(now())
+
+  @@index([leadId])
+}
+
+model FollowUp {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  leadId         String?
+  lead           Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  contactId      String
+  conversationId String?
+  assigneeId     String?
+  title          String
+  message        String? // set = automatic customer message; null = staff reminder
+  dueAt          DateTime
+  doneAt         DateTime?
+  error          String?
+  createdAt      DateTime  @default(now())
+
+  @@index([workspaceId, doneAt, dueAt])
+}
+
+model Quotation {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  number         String
+  publicToken    String   @unique
+  contactId      String
+  contact        Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  conversationId String?
+  items          Json
+  totalMinor     BigInt
+  currency       String
+  status         String   @default("sent") // sent | accepted | expired
+  aiAssisted     Boolean  @default(false)
+  validUntil     DateTime
+  createdAt      DateTime @default(now())
+
+  @@unique([workspaceId, number])
+}
+
+enum OrderStatus {
+  DRAFT
+  CONFIRMED
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  workspaceId     String
+  number          String
+  contactId       String
+  contact         Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  conversationId  String?
+  items           Json
+  totalMinor      BigInt
+  currency        String
+  status          OrderStatus @default(DRAFT)
+  deliveryAddress String      @default("")
+  notes           String      @default("")
+  aiAssisted      Boolean     @default(false)
+  paidAt          DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@unique([workspaceId, number])
+  @@index([workspaceId, status])
+}
+
+model Booking {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  number         String
+  contactId      String
+  contact        Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  conversationId String?
+  service        String
+  startsAt       DateTime
+  partySize      Int      @default(1)
+  notes          String   @default("")
+  status         String   @default("requested") // requested | confirmed | cancelled | completed
+  aiAssisted     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@unique([workspaceId, number])
+  @@index([workspaceId, startsAt])
+}
+
+// ───────────── Automation ─────────────
+model Automation {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  name             String
+  trigger          String
+  conditions       Json     @default("[]")
+  actions          Json     @default("[]")
+  delayMinutes     Int      @default(0)
+  requiresApproval Boolean  @default(false)
+  enabled          Boolean  @default(true)
+  createdAt        DateTime @default(now())
+
+  runs AutomationRun[]
+
+  @@index([workspaceId, trigger])
+}
+
+model AutomationRun {
+  id           String     @id @default(cuid())
+  workspaceId  String
+  automationId String
+  automation   Automation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  dedupeKey    String     @unique
+  status       String     @default("scheduled") // scheduled | awaiting_approval | done | skipped | rejected | failed
+  payload      Json
+  log          String[]   @default([])
+  decidedBy    String?
+  createdAt    DateTime   @default(now())
+  finishedAt   DateTime?
+
+  @@index([workspaceId, createdAt])
+}
+
+model Notification {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String? // null = everyone in the workspace
+  title       String
+  body        String    @default("")
+  href        String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+model Insight {
+  id          String   @id @default(cuid())
+  workspaceId String
+  generatedBy String
+  items       Json
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+// ───────────── Billing & usage ─────────────
+model Plan {
+  code         String  @id
+  name         String
+  description  String  @default("")
+  sort         Int
+  isPublic     Boolean @default(true)
+  limits       Json // { agents, conversations, aiReplies, knowledgeSources, seats, workspacesChannels }
+  features     Json // string[] of feature flags
+  highlights   Json // marketing bullets
+  trialDays    Int     @default(0)
+  customPriced Boolean @default(false)
+
+  prices PlanPrice[]
+}
+
+model PlanPrice {
+  id           String  @id @default(cuid())
+  planCode     String
+  plan         Plan    @relation(fields: [planCode], references: [code], onDelete: Cascade)
+  country      String  @default("*") // ISO country or * for any
+  currency     String
+  amountMinor  Int
+  overageMinor Int     @default(0) // per extra conversation
+  active       Boolean @default(true)
+
+  @@unique([planCode, country, currency])
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  EXPIRED
+}
+
+model Subscription {
+  id                String             @id @default(cuid())
+  workspaceId       String             @unique
+  workspace         Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  planCode          String
+  status            SubscriptionStatus @default(ACTIVE)
+  periodStart       DateTime           @default(now())
+  periodEnd         DateTime?
+  trialUsed         Boolean            @default(false)
+  nextPlanCode      String? // scheduled downgrade
+  cancelAtPeriodEnd Boolean            @default(false)
+  autoRenew         Boolean            @default(false)
+  provider          String?
+  authorizationEnc  String? // encrypted reusable payment authorization
+  limitOverrides    Json               @default("{}") // enterprise / admin overrides
+  updatedAt         DateTime           @updatedAt
+}
+
+model Invoice {
+  id          String    @id @default(cuid())
+  workspaceId String
+  number      String    @unique
+  kind        String // subscription | upgrade
+  planCode    String
+  currency    String
+  amountMinor Int
+  lines       Json
+  status      String    @default("open") // open | paid | void
+  provider    String?
+  providerRef String?   @unique
+  autoRenew   Boolean   @default(false)
+  periodStart DateTime
+  periodEnd   DateTime
+  dueAt       DateTime
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+model UsageCounter {
+  workspaceId   String
+  period        String // YYYY-MM
+  conversations Int    @default(0)
+  aiReplies     Int    @default(0)
+  messages      Int    @default(0)
+  costMicros    BigInt @default(0) // USD millionths
+
+  @@id([workspaceId, period])
+}
+
+model AiCall {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  agentId        String?
+  conversationId String?
+  purpose        String // reply | insight | evaluation | embedding | recommendations
+  provider       String
+  model          String
+  inputTokens    Int      @default(0)
+  outputTokens   Int      @default(0)
+  cachedTokens   Int      @default(0)
+  costMicros     BigInt   @default(0)
+  latencyMs      Int      @default(0)
+  ok             Boolean  @default(true)
+  error          String?
+  createdAt      DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([createdAt])
+}
+
+// ───────────── Platform ─────────────
+model AiModel {
+  id                String  @id // provider:model
+  provider          String
+  model             String
+  label             String
+  tier              String // fast | smart
+  inputPerMTok      Float // USD
+  outputPerMTok     Float
+  cacheReadPerMTok  Float   @default(0)
+  enabled           Boolean @default(true)
+  priority          Int     @default(100)
+}
+
+model PlatformSetting {
+  key   String @id
+  value Json
+}
+
+model WebhookEvent {
+  id         String   @id // provider:event id
+  provider   String
+  receivedAt DateTime @default(now())
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  workspaceId String?
+  type        String
+  payload     Json
+  uniqueKey   String?   @unique
+  status      String    @default("queued") // queued | running | done | dead
+  runAt       DateTime  @default(now())
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(5)
+  lockedAt    DateTime?
+  lastError   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([status, runAt])
+}
+
+model SystemError {
+  id          String    @id @default(cuid())
+  workspaceId String?
+  source      String
+  message     String
+  stack       String?
+  resolvedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  workspaceId String?
+  actorId     String?
+  actorLabel  String   @default("system")
+  action      String
+  target      String?
+  meta        Json     @default("{}")
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([createdAt])
+}
+
+model SupportTicket {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  subject     String
+  status      String   @default("open") // open | answered | closed
+  thread      Json // [{ by, name, body, at }]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([workspaceId])
+  @@index([status])
+}
+
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+}
+
+model AuthRateLimit {
+  id          String @id @default(cuid())
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+}

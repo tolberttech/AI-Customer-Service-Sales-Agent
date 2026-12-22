@@ -1,0 +1,143 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: "Figtree Variable", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-heading: "Bricolage Grotesque Variable", "Figtree Variable", sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: #f7f9f8;
+  --foreground: #16201c;
+  --card: #ffffff;
+  --card-foreground: #16201c;
+  --popover: #ffffff;
+  --popover-foreground: #16201c;
+  --primary: #0b6b4f;
+  --primary-foreground: #ffffff;
+  --secondary: #e9efec;
+  --secondary-foreground: #16201c;
+  --muted: #eef2f0;
+  --muted-foreground: #56645d;
+  --accent: #e4f0ea;
+  --accent-foreground: #0a4f3b;
+  --destructive: #b3261e;
+  --border: #dce4e0;
+  --input: #c9d4ce;
+  --ring: #0b6b4f;
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #16201c;
+  --sidebar-primary: #0b6b4f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e4f0ea;
+  --sidebar-accent-foreground: #0a4f3b;
+  --sidebar-border: #dce4e0;
+  --sidebar-ring: #0b6b4f;
+  --radius: 0.625rem;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0e1412;
+  --foreground: #e9efec;
+  --card: #151d1a;
+  --card-foreground: #e9efec;
+  --popover: #1a2320;
+  --popover-foreground: #e9efec;
+  --primary: #3fc198;
+  --primary-foreground: #06231a;
+  --secondary: #22302b;
+  --secondary-foreground: #e9efec;
+  --muted: #1c2723;
+  --muted-foreground: #9fb0a8;
+  --accent: #1b352c;
+  --accent-foreground: #a5e5cf;
+  --destructive: #f2837b;
+  --border: #26332e;
+  --input: #35463f;
+  --ring: #3fc198;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --sidebar: #111916;
+  --sidebar-foreground: #e9efec;
+  --sidebar-primary: #3fc198;
+  --sidebar-primary-foreground: #06231a;
+  --sidebar-accent: #1b352c;
+  --sidebar-accent-foreground: #a5e5cf;
+  --sidebar-border: #26332e;
+  --sidebar-ring: #3fc198;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+@layer base {
+  h1, h2, h3 { font-family: var(--font-heading); letter-spacing: -0.015em; text-wrap: balance; }
+  a, button, input, select, textarea, summary { touch-action: manipulation; }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+@utility tabular { font-variant-numeric: tabular-nums; }
+@utility field {
+  @apply w-full rounded-md border border-input bg-card px-3 py-2 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 disabled:opacity-60 md:text-sm;
+}
