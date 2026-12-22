@@ -45,24 +45,26 @@ footer{font-size:12px;color:var(--mut);text-align:center;padding:0 12px 10px}
 <form id="f"><textarea id="i" rows="1" maxlength="2000" placeholder="Type a message" aria-label="Message" required></textarea><button id="s">Send</button></form>
 <footer>${agent.workspace.isDemo ? "Demo shop: its products and orders are sample data. " : ""}Replies are written by AI and can be wrong. Please don't share passwords or card details.</footer>
 <script nonce="${nonce}">(function(){
-var C=${config},$=function(i){return document.getElementById(i)},log=$("log"),typing=$("t"),input=$("i"),send=$("s"),seen={},last="",mem=null,busy=false,rated=false,status="AI";
+var C=${config},$=function(i){return document.getElementById(i)},log=$("log"),typing=$("t"),input=$("i"),send=$("s"),seen={},last="",mem=null,busy=false,rated=false,status="AI",ok=false,opening=null,queued=null;
 function token(v){try{if(v)localStorage.setItem(C.store,v);return localStorage.getItem(C.store)||mem}catch(e){if(v)mem=v;return mem}}
 function api(path,opt){opt=opt||{};opt.headers={"content-type":"application/json"};if(token())opt.headers["x-visitor"]=token();return fetch(C.api+path,opt).then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok){var e=new Error(d.error||"Something went wrong. Please try again.");e.status=r.status;throw e}return d})})}
 function bottom(){log.scrollTop=log.scrollHeight}
 function fill(el,text){text.split(/(https?:\\/\\/[^\\s]+)/).forEach(function(p,i){if(i%2){var a=document.createElement("a");a.href=p;a.target="_blank";a.rel="noopener noreferrer";a.textContent=p;el.appendChild(a)}else el.appendChild(document.createTextNode(p))})}
-function add(m){if(m.id){if(seen[m.id])return;seen[m.id]=1}if(m.at&&m.at>last)last=m.at;var d=document.createElement("div");d.className="m "+m.from;if(m.from==="staff"){var w=document.createElement("span");w.className="who";w.textContent="Team member";d.appendChild(w)}fill(d,m.text);log.insertBefore(d,typing);bottom()}
+function add(m,first){if(m.id){if(seen[m.id])return;seen[m.id]=1}if(m.at&&m.at>last)last=m.at;var d=document.createElement("div");d.className="m "+m.from;if(m.from==="staff"){var w=document.createElement("span");w.className="who";w.textContent="Team member";d.appendChild(w)}fill(d,m.text);log.insertBefore(d,first||typing);bottom();return d}
 function note(text,label,fn){var d=document.createElement("div");d.className="note";d.setAttribute("role","status");d.textContent=text+" ";if(label){var b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=function(){d.remove();fn()};d.appendChild(b)}log.insertBefore(d,typing);bottom()}
 function setStatus(s){if(s==="RESOLVED"&&status!=="RESOLVED"&&!rated){rate()}status=s}
 function rate(){var d=document.createElement("div");d.className="note";d.appendChild(document.createTextNode("How did we do? "));for(var n=1;n<=5;n++)(function(n){var b=document.createElement("button");b.type="button";b.textContent=n;b.setAttribute("aria-label",n+" out of 5");b.onclick=function(){rated=true;api("/messages",{method:"POST",body:JSON.stringify({rating:n})}).then(function(){d.textContent="Thank you for your feedback."})};d.appendChild(b)})(n);log.insertBefore(d,typing);bottom()}
-function start(){return api("/session",{method:"POST"}).then(function(d){if(d.token)token(d.token);d.messages.forEach(add);setStatus(d.status)}).catch(function(e){note(e.message,"Try again",start)})}
-function post(text,id){busy=true;send.disabled=true;typing.className="m on";bottom();return api("/messages",{method:"POST",body:JSON.stringify({text:text,id:id})}).then(function(d){d.messages.forEach(add);setStatus(d.status)}).catch(function(e){note(e.message,"Send again",function(){post(text,id)})}).then(function(){busy=false;send.disabled=false;typing.className="m"})}
+function start(){return opening=opening||api("/session",{method:"POST"}).then(function(d){ok=true;opening=null;if(d.token)token(d.token);d.messages.forEach(function(m){add(m,queued)});queued=null;setStatus(d.status)},function(e){opening=null;throw e})}
+function open(){return start().catch(function(e){if(!busy)note(e.message,"Try again",open)})}
+function deliver(text,id,again){return(ok?Promise.resolve():start()).then(function(){return api("/messages",{method:"POST",body:JSON.stringify({text:text,id:id})})}).catch(function(e){if(e.status!==401||again)throw e;ok=false;return deliver(text,id,true)})}
+function post(text,id){busy=true;send.disabled=true;typing.className="m on";bottom();return deliver(text,id).then(function(d){d.messages.forEach(function(m){add(m)});setStatus(d.status)}).catch(function(e){note(e.message,"Send again",function(){post(text,id)})}).then(function(){busy=false;send.disabled=false;typing.className="m"})}
 function uuid(){return crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,function(c){return(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16)})}
-$("f").onsubmit=function(e){e.preventDefault();var t=input.value.trim();if(!t||busy)return;input.value="";input.style.height="auto";add({from:"you",text:t});post(t,uuid());input.focus()};
+$("f").onsubmit=function(e){e.preventDefault();var t=input.value.trim();if(!t||busy)return;input.value="";input.style.height="auto";var el=add({from:"you",text:t});if(!ok)queued=el;post(t,uuid());input.focus()};
 input.oninput=function(){input.style.height="auto";input.style.height=input.scrollHeight+"px"};
 input.onkeydown=function(e){if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("f").requestSubmit()}};
 $("x").onclick=function(){parent.postMessage("asa:close","*")};document.onkeydown=function(e){if(e.key==="Escape")parent.postMessage("asa:close","*")};if(parent===window)$("x").style.display="none";
 setInterval(function(){if(busy||document.hidden||!token()||!last)return;api("/messages?after="+encodeURIComponent(last)).then(function(d){d.messages.forEach(function(m){if(m.from!=="you")add(m);else seen[m.id]=1});setStatus(d.status)}).catch(function(){})},5000);
-start().then(function(){input.focus()});
+open().then(function(){input.focus()});
 })();</script></body></html>`;
   return new Response(html, {
     headers: {

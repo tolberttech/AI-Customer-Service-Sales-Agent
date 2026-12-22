@@ -1,0 +1,38 @@
+# Single-server install: docker compose up -d --build
+# Put the settings from .env.example in .env, plus POSTGRES_PASSWORD.
+x-app: &app
+  image: ai-sales-agent
+  restart: unless-stopped
+  env_file: .env
+  environment: &env
+    DATABASE_URL: postgresql://asa:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/asa
+    STORAGE_DIR: /data/storage
+    RUN_WORKER_IN_PROCESS: "false"
+  volumes: [files:/data/storage]
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment: { POSTGRES_USER: asa, POSTGRES_DB: asa, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U asa"], interval: 5s, retries: 20 }
+
+  migrate:
+    <<: *app
+    build: .
+    restart: "no"
+    command: sh -c "npx prisma migrate deploy && npx tsx prisma/seed.ts"
+    depends_on: { db: { condition: service_healthy } }
+
+  web:
+    <<: *app
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  worker:
+    <<: *app
+    command: npx tsx scripts/worker.ts
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+volumes: { pg: {}, files: {} }

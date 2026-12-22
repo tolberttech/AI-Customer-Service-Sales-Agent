@@ -250,3 +250,13 @@ it("answers a waiting customer when staff go quiet and the workspace allows it",
   expect((await c.get()).status).toBe("AI");
   expect((await c.messages()).at(-1)?.role).toBe("AI");
 });
+
+it("does not mistake the business's own refund policy for a complaint", async () => {
+  const w = await makeWorkspace("growth");
+  const source = await systemDb.knowledgeSource.create({ data: { workspaceId: w.ws.id, type: "TEXT", title: "Refunds and delivery", content: "Broken items get a refund. Late delivery to Kumasi is free." } });
+  await processSource(source.id);
+  const c = await chat(w.agent.publicKey);
+  await c.say("How much is delivery to Kumasi?");
+  await drain(w.ws.id);
+  expect(await c.get()).toMatchObject({ isComplaint: false, status: "AI" });
+});

@@ -25,17 +25,19 @@ export const saveAutomation = tenantAction(
   z.object({
     id: z.string().optional(), name: z.string().trim().min(2).max(100), trigger: z.enum(Object.keys(TRIGGERS) as [keyof typeof TRIGGERS]),
     field: z.enum(["any", ...Object.keys(CONDITION_FIELDS)]).default("any"), op: z.enum(["eq", "neq", "gte", "contains"]).default("eq"), value: z.string().trim().max(100).default(""),
-    action: z.array(z.enum(["", ...Object.keys(ACTIONS)])), text: z.array(z.string().max(1000)), delayMinutes: z.coerce.number().int().min(0).max(43_200).default(0), requiresApproval: checkbox,
+    action: z.array(z.enum(["", ...Object.keys(ACTIONS)])), text: z.array(z.string().max(1000)), delayMinutes: z.coerce.number().int().min(0).max(43_200).default(0), autoRun: checkbox,
   }),
   async (t, i) => {
     await requireFeature(t.workspace.id, "automations");
-    if ((i.delayMinutes || i.requiresApproval) && !t.entitlements.has("advanced_automations")) throw new AppError("Delays and approvals need the Business plan.", 402);
+    if (i.delayMinutes && !t.entitlements.has("advanced_automations")) throw new AppError("Delays need the Business plan.", 402);
     if (i.field !== "any" && !i.value) throw new AppError("Enter a value for the condition.");
     const actions = i.action.map((type, n) => ({ type: type as ActionType, text: i.text[n]?.trim() ?? "" })).filter((a) => a.type as string);
     if (!actions.length) throw new AppError("Add at least one action.");
     const missing = actions.find((a) => ACTIONS[a.type].needsText && !a.text);
     if (missing) throw new AppError(`“${ACTIONS[missing.type].label}” needs text.`);
-    const data = { name: i.name, trigger: i.trigger, conditions: i.field === "any" ? [] : [{ field: i.field, op: i.op, value: i.value }], actions: actions as unknown as Prisma.InputJsonValue, delayMinutes: i.delayMinutes, requiresApproval: i.requiresApproval };
+    // Sensitive actions wait for a person unless an administrator has said otherwise.
+    const requiresApproval = actions.some((a) => ACTIONS[a.type].sensitive) && !(i.autoRun && t.can("ADMIN"));
+    const data = { name: i.name, trigger: i.trigger, conditions: i.field === "any" ? [] : [{ field: i.field, op: i.op, value: i.value }], actions: actions as unknown as Prisma.InputJsonValue, delayMinutes: i.delayMinutes, requiresApproval };
     if (i.id) {
       if (!(await t.db((db) => db.automation.updateMany({ where: { id: i.id }, data }))).count) throw new AppError("Automation not found.", 404);
     } else await t.db((db) => db.automation.create({ data: { ...data, workspaceId: t.workspace.id } }));

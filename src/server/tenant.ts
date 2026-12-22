@@ -11,7 +11,8 @@ const RANK: Record<Role, number> = { STAFF: 0, MANAGER: 1, ADMIN: 2, OWNER: 3 };
 export const atLeast = (role: Role, min: Role) => RANK[role] >= RANK[min];
 
 export const getUser = cache(async () => {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  const requestHeaders = await headers(); // first, so builds stop here instead of needing runtime settings
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
   if (!session) return null;
   // Read fresh so a suspension or role change applies at once, not when the session expires.
   const user = await systemDb.user.findUnique({ where: { id: session.user.id }, select: { id: true, name: true, email: true, isSuperAdmin: true, suspendedAt: true } });

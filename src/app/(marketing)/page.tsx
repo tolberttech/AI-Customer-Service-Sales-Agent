@@ -1,5 +1,6 @@
 import { LinkButton } from "@/components/app/ui";
 import { TEMPLATES } from "@/server/ai/templates";
+import { connection } from "next/server";
 import { systemDb } from "@/server/db";
 
 const CHAT: [who: "customer" | "ai", text: string][] = [
@@ -17,6 +18,7 @@ const WORK = [
 ];
 
 export default async function Home() {
+  await connection(); // builds must not need a database
   const demo = await systemDb.agent.findFirst({ where: { enabled: true, workspace: { isDemo: true, status: "ACTIVE" } }, select: { publicKey: true } });
   return (
     <>

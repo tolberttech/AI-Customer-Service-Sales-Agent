@@ -23,7 +23,7 @@ const PLANS = [
     code: "business", name: "Business", description: "Every channel, for teams that live in the inbox.", sort: 3, trialDays: 0,
     limits: { agents: 20, conversations: 6000, aiReplies: 40000, sources: 500, seats: 20 },
     features: ["leads", "crm", "sales", "whatsapp", "channels", "handover", "automations", "advanced_automations", "advanced_analytics", "custom_agent", "overage"],
-    highlights: ["20 AI agents", "All messaging channels", "6,000 conversations a month", "Team of 20", "Delayed and approval-gated automations", "Choose your AI model", "Priority support"], usd: 9900, overage: 3,
+    highlights: ["20 AI agents", "All messaging channels", "6,000 conversations a month", "Team of 20", "Delayed automations", "Choose your AI model", "Priority support"], usd: 9900, overage: 3,
   },
   {
     code: "enterprise", name: "Enterprise", description: "Large volumes, custom integrations and dedicated support.", sort: 4, trialDays: 0, customPriced: true,
@@ -33,7 +33,7 @@ const PLANS = [
   },
 ];
 
-// USD per million tokens. Providers change prices: check them against your contract in Admin → AI models.
+// USD per million tokens. Providers change prices: check them against your contract in Admin → AI & integrations.
 const MODELS = [
   ["anthropic", "claude-haiku-5-5", "Claude Haiku 5.5", "fast", 0.1, 0.5, 0.01, 10],
   ["anthropic", "claude-opus-5-6", "Claude Opus 5.6", "smart", 4, 20, 0.2, 10],

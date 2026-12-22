@@ -44,6 +44,7 @@ function create() {
         },
       },
     },
+    advanced: { ipAddress: { ipAddressHeaders: ["x-real-ip", "x-forwarded-for"] } },
     rateLimit: { enabled: env.NODE_ENV === "production", storage: "database", modelName: "authRateLimit", customRules: { "/sign-in/email": { window: 60, max: 8 }, "/sign-up/email": { window: 3600, max: 10 }, "/request-password-reset": { window: 3600, max: 5 } } },
     plugins: [nextCookies()],
   });

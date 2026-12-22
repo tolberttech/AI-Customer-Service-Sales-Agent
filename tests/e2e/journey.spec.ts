@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { createBusiness, register, sql, toast } from "./helpers";
+import { createBusiness, register, sql } from "./helpers";
 
 const say = async (page: Page, text: string) => {
   await page.getByLabel("Message", { exact: true }).fill(text);
@@ -90,7 +90,12 @@ test("a business signs up, teaches its agent, serves a customer and starts payin
     await page.getByRole("link", { name: /Alert staff about strong leads/ }).click();
     await page.getByRole("button", { name: "Save automation" }).click();
     await page.waitForURL(/\/automations$/);
-    await page.getByRole("button", { name: "Turn off" }).click();
+    await expect(page.getByText("Needs approval")).toHaveCount(0); // only alerts staff
+    await page.getByRole("link", { name: /Ask for feedback/ }).click();
+    await page.getByRole("button", { name: "Save automation" }).click();
+    await page.waitForURL(/\/automations$/);
+    await expect(page.getByRole("row", { name: /Ask for feedback/ })).toContainText("Needs approval"); // messages customers
+    await page.getByRole("row", { name: /Alert staff/ }).getByRole("button", { name: "Turn off" }).click();
     await expect(page.getByRole("button", { name: "Turn on" })).toBeVisible();
   });
 });
@@ -143,6 +148,20 @@ test("the widget works on another website", async ({ page, baseURL }) => {
   await chat.getByRole("button", { name: "Close chat" }).click();
   await expect(page.locator('iframe[title="Chat"]')).toBeHidden();
   site.close();
+});
+
+test("a message sent before the chat has connected still arrives", async ({ page }) => {
+  const [{ publicKey }] = await sql(`SELECT a."publicKey" FROM "Agent" a JOIN "Workspace" w ON w."id" = a."workspaceId" WHERE w."isDemo"`);
+  await page.route("**/session", async (r) => { await new Promise((done) => setTimeout(done, 2000)); await r.continue(); });
+  await page.goto(`/embed/${publicKey}`);
+  await say(page, "How much is delivery to Kumasi?");
+  await expect(page.locator(".m.ai").last()).toContainText("GHS 45");
+  await expect(page.getByRole("log").locator(".m:not(#t)").first()).toContainText("This is a demo shop"); // greeting stays first
+
+  // A lost session is replaced without the customer noticing.
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) localStorage.setItem(k, "expired"); });
+  await say(page, "Can I return a dress?");
+  await expect(page.locator(".m.ai").last()).toContainText("7 days");
 });
 
 test("signed-out visitors are sent to sign in and back", async ({ page }) => {

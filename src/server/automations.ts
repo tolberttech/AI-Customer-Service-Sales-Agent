@@ -78,7 +78,7 @@ export async function emit(workspaceId: string, trigger: Trigger, eventKey: stri
   for (const a of automations) {
     if (!matches(a.conditions as unknown as AutomationCondition[], ctx.facts)) continue;
     const advanced = ent.has("advanced_automations");
-    if ((a.delayMinutes || a.requiresApproval) && !advanced) continue;
+    if (a.delayMinutes && !advanced) continue;
     const dedupeKey = `${a.id}:${eventKey}`;
     const created = await systemDb.automationRun.createMany({
       data: [{ workspaceId, automationId: a.id, dedupeKey, status: a.requiresApproval ? "awaiting_approval" : "scheduled", payload: ctx as unknown as Prisma.InputJsonValue }],

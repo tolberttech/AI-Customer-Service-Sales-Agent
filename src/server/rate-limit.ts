@@ -13,6 +13,7 @@ export async function rateLimit(key: string, max: number, windowSeconds: number)
   if (rows[0].count > max) throw new AppError("Too many requests. Please wait a moment and try again.", 429);
 }
 
+/** The first X-Forwarded-For entry is written by the client, so use the one our own proxy added. */
 export function clientIp(headers: Headers) {
-  return headers.get("x-real-ip") ?? headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  return headers.get("x-real-ip") ?? headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "unknown";
 }

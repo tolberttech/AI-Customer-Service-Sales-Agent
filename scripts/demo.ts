@@ -67,7 +67,7 @@ async function main() {
   const products = await Promise.all(PRODUCTS.map(([name, category, priceMinor, stock, description]) => systemDb.product.create({ data: { workspaceId, name, category, priceMinor, stock, description, currency: "GHS" } })));
 
   for (let i = 0; i < 48; i++) {
-    const name = PEOPLE[i % PEOPLE.length];
+    const name = `${PEOPLE[i % 12].split(" ")[0]} ${PEOPLE[(i * 5 + Math.floor(i / 12)) % 12].split(" ")[1]}`;
     const at = new Date(Date.now() - (i * 13 + randomInt(10)) * 36e5);
     const [topic, question, answer, complaint] = CHATS[i % CHATS.length];
     const later = (s: number) => new Date(at.getTime() + s * 1000);

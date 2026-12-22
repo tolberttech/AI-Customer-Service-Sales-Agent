@@ -62,9 +62,11 @@ class OfflineSession implements LlmSession {
 function structured(schema: Record<string, unknown>, text: string): unknown {
   const props = (schema.properties ?? {}) as Record<string, { type?: string; enum?: string[] }>;
   const out: Record<string, unknown> = {};
+  // Only the customer's own words count, not the business's policies quoted in the prompt.
+  const said = [...text.matchAll(/^CUSTOMER: (.*)$/gm)].map((m) => m[1]).join("\n");
   for (const [key, def] of Object.entries(props)) {
-    if (key === "isComplaint") out[key] = /complain|terrible|refund|broken|angry|late/i.test(text);
-    else if (key === "sentiment") out[key] = /terrible|angry|bad|broken/i.test(text) ? "negative" : "neutral";
+    if (key === "isComplaint") out[key] = /\b(complain|complaint|terrible|broken|angry|late)\b/i.test(said);
+    else if (key === "sentiment") out[key] = /\b(terrible|angry|bad|broken)\b/i.test(said) ? "negative" : "neutral";
     else if (def.enum) out[key] = def.enum[0];
     else if (def.type === "array") out[key] = [];
     else if (def.type === "integer" || def.type === "number") out[key] = 50;

@@ -31,7 +31,12 @@ export default async function AutomationPage({ params, searchParams }: { params:
         <Panel title="Then" description={`Text can include ${PLACEHOLDERS.join(" ")}`}>
           <ol className="space-y-4">{[0, 1, 2].map((n) => <li key={n} className="grid gap-3 sm:grid-cols-[240px_1fr]"><SelectField label={`Action ${n + 1}`} name="action[]" defaultValue={actions[n]?.type ?? ""} options={[{ value: "", label: n ? "Nothing more" : "Choose an action" }, ...opts(ACTIONS)]} /><Field label="Text" name="text[]" defaultValue={actions[n]?.text} maxLength={1000} hint={n === 0 ? "Message, reminder, tag, or stage name such as QUALIFIED" : undefined} /></li>)}</ol>
         </Panel>
-        <Panel title="Control" description={advanced ? undefined : "Delays and approvals are part of the Business plan."}><fieldset disabled={!advanced} className="grid gap-5 sm:grid-cols-2"><Field label="Wait this many minutes first" name="delayMinutes" type="number" min={0} max={43200} defaultValue={saved?.delayMinutes ?? 0} /><CheckField label="Ask a manager before running" name="requiresApproval" defaultChecked={saved?.requiresApproval} hint="Recommended for messages, quotations and orders." className="sm:mt-7" /></fieldset></Panel>
+        <Panel title="Control" description="Customer messages, quotations and orders wait for a manager to approve them.">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <CheckField label="Run without approval" name="autoRun" defaultChecked={!!saved && !saved.requiresApproval && actions.some((a) => ACTIONS[a.type].sensitive)} disabled={!t.can("ADMIN")} hint={t.can("ADMIN") ? "Sends customer messages and prepares quotations and orders by itself." : "Only an administrator can turn this on."} />
+            <Field label="Wait this many minutes first" name="delayMinutes" type="number" min={0} max={43200} defaultValue={saved?.delayMinutes ?? 0} disabled={!advanced} hint={advanced ? undefined : "Part of the Business plan"} />
+          </div>
+        </Panel>
         {t.can("MANAGER") && <Submit className="h-10">Save automation</Submit>}
       </ActionForm>
     </>
