@@ -75,7 +75,7 @@ export function RegisterForm({ next, google, verify, email }: { next: string; go
         <Alert>{f.error}</Alert>
         <Button type="submit" className="h-10 w-full" disabled={f.busy}>{f.busy ? "Creating account…" : "Create account"}</Button>
       </form>
-      <p className="mt-6 text-sm">Already registered? <Link className="text-primary hover:underline" href={`/login?next=${encodeURIComponent(next)}`}>Sign in</Link></p>
+      <p className="mt-6 text-sm">Already registered? <Link className="text-primary underline" href={`/login?next=${encodeURIComponent(next)}`}>Sign in</Link></p>
     </>
   );
 }

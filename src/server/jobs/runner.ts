@@ -49,10 +49,11 @@ async function maintenance() {
   // Give conversations back to the AI where the workspace has set a handover timeout.
   const idle = await systemDb.workspace.findMany({ where: { humanIdleReturn: { gt: 0 } }, select: { id: true, humanIdleReturn: true } });
   for (const w of idle) {
-    await systemDb.conversation.updateMany({
+    const returned = await systemDb.conversation.updateManyAndReturn({
       where: { workspaceId: w.id, status: "HUMAN", lastStaffAt: { lt: new Date(now - w.humanIdleReturn * 60_000) } },
-      data: { status: "AI", assigneeId: null, unansweredCount: 0 },
+      data: { status: "AI", assigneeId: null, unansweredCount: 0 }, select: { id: true },
     });
+    for (const c of returned) await enqueue("message.reply", { conversationId: c.id }, { workspaceId: w.id });
   }
 
   const quiet = await systemDb.conversation.findMany({

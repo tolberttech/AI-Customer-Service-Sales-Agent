@@ -12,7 +12,7 @@ export function ActivityChart({ data }: { data: { day: string; conversations: nu
       <div className="mb-3 flex gap-5 text-sm" aria-hidden><span className="flex items-center gap-2"><i className="h-0.5 w-4 bg-chart-1" />Conversations</span><span className="flex items-center gap-2"><i className="h-0.5 w-4 bg-chart-2" />Leads</span></div>
       <div className="h-64" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ left: -24, right: 8, top: 4 }}>
+          <LineChart accessibilityLayer={false} data={data} margin={{ left: -24, right: 8, top: 4 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis dataKey="day" tickFormatter={shortDay} minTickGap={32} {...axis} />
             <YAxis allowDecimals={false} {...axis} />
@@ -50,7 +50,7 @@ export function ColumnChart({ data, unit }: { data: { name: string; value: numbe
   return (
     <div className="h-56" role="img" aria-label={data.map((d) => `${d.name}: ${unit}${d.value}`).join(", ")}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ left: -8, right: 8, top: 4 }}>
+        <BarChart accessibilityLayer={false} data={data} margin={{ left: -8, right: 8, top: 4 }}>
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <XAxis dataKey="name" minTickGap={16} {...axis} /><YAxis {...axis} tickFormatter={(v) => `${unit}${v}`} />
           <Tooltip {...tooltip} formatter={(v) => `${unit}${v}`} cursor={{ fill: "var(--muted)" }} />

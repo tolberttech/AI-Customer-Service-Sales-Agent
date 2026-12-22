@@ -1,5 +1,6 @@
 "use server";
 
+import { enqueue } from "@/server/jobs/queue";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { toMinor } from "@/lib/money";
@@ -51,8 +52,11 @@ export const sendReply = tenantAction("inbox.reply", "STAFF", z.object({ id: z.s
 export const returnToAi = tenantAction("inbox.return_to_ai", "STAFF", id, async (t, i) => {
   await loadConversation(t, i.id);
   await t.db((db) => db.conversation.update({ where: { id: i.id }, data: { status: "AI", assigneeId: null, handoverReason: null, unansweredCount: 0 } }));
+  // Answers a message that is still waiting; does nothing if the team already replied.
+  await enqueue("message.reply", { conversationId: i.id }, { workspaceId: t.workspace.id });
+  kick();
   refresh();
-  return "The AI will answer the customer's next message.";
+  return "The AI is answering this customer again.";
 });
 
 export const assignConversation = tenantAction("inbox.assign", "STAFF", z.object({ id: z.string(), assignee: z.string() }), async (t, i) => {

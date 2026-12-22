@@ -7,6 +7,7 @@ import { ReplyBox } from "@/components/app/reply-box";
 import { STATUS } from "@/components/app/status";
 import { PageHeader, Panel, Pill } from "@/components/app/ui";
 import { conversationCost } from "@/server/ai/agent";
+import { auditView } from "@/server/audit";
 import { getTenant } from "@/server/tenant";
 
 export const metadata = { title: "Conversation" };
@@ -24,6 +25,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ w
   });
   if (!data) notFound();
   const { c, messages, team, lead } = data;
+  await auditView(t.workspace.id, t.user, id);
   const cost = await conversationCost(t.workspace.id, id);
   const name = (uid: string | null) => team.find((m) => m.userId === uid)?.user?.name ?? "Former team member";
   const [label, tone] = STATUS[c.status];
@@ -41,7 +43,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ w
       {c.handoverReason && c.status !== "RESOLVED" && <p className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"><strong>Handed over:</strong> {c.handoverReason}</p>}
       <div className="grid items-start gap-5 lg:grid-cols-[1.7fr_1fr]">
         <section className="flex h-[min(70dvh,720px)] flex-col rounded-xl border bg-card" aria-label="Messages">
-          <div className="flex-1 space-y-4 overflow-y-auto p-5" tabIndex={0} role="log">
+          <div className="relative flex-1 space-y-4 overflow-y-auto p-5" tabIndex={0} role="log">
             {messages.map((m) => m.role === "SYSTEM" ? <p key={m.id} className="text-center text-xs text-muted-foreground">{m.content}</p> : (
               <div key={m.id} className={m.role === "CUSTOMER" ? "max-w-[85%]" : "ml-auto max-w-[85%] text-right"}>
                 <p className="mb-1 text-xs text-muted-foreground">{m.role === "CUSTOMER" ? "Customer" : m.role === "AI" ? c.agent.name : name(m.staffId)}, {time.format(m.createdAt)}</p>
@@ -59,7 +61,7 @@ export default async function ConversationPage({ params }: { params: Promise<{ w
         </section>
         <div className="space-y-5">
           <Panel title="Customer" action={<Link className="text-sm text-primary hover:underline" href={`/app/${workspace}/customers/${c.contactId}`}>Open</Link>}>
-            <dl className="space-y-2 text-sm">{[["Phone", c.contact.phone], ["Email", c.contact.email], ["Interested in", c.contact.interests.join(", ")], ["Preferences", c.contact.preferences]].filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="text-right break-words">{v}</dd></div>)}{!c.contact.phone && !c.contact.email && <p className="text-muted-foreground">No contact details shared yet.</p>}</dl>
+            <dl className="space-y-2 text-sm">{[["Phone", c.contact.phone], ["Email", c.contact.email], ["Interested in", c.contact.interests.join(", ")], ["Preferences", c.contact.preferences]].filter(([, v]) => v).map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="text-right break-words">{v}</dd></div>)}</dl>{!c.contact.phone && !c.contact.email && <p className="text-sm text-muted-foreground">No contact details shared yet.</p>}
             {lead && <Link href={`/app/${workspace}/leads/${lead.id}`} className="mt-4 flex justify-between rounded-lg border p-3 text-sm hover:bg-muted"><span>{lead.title}</span><span className="tabular font-medium">Score {lead.score}</span></Link>}
           </Panel>
           {c.summary && <Panel title="Summary"><p className="text-sm">{c.summary}</p><p className="mt-2 flex flex-wrap gap-1.5">{c.topic && <Pill>{c.topic}</Pill>}{c.sentiment && <Pill tone={c.sentiment === "negative" ? "bad" : c.sentiment === "positive" ? "good" : "neutral"}>{c.sentiment}</Pill>}{c.intent && <Pill>{c.intent} intent</Pill>}</p></Panel>}

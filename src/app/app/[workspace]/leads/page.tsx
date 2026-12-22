@@ -21,7 +21,7 @@ export default async function Leads({ params, searchParams }: { params: Promise<
         {crm && <nav className="flex rounded-md border bg-card p-0.5 text-sm" aria-label="View">{[["board", "Pipeline"], ["list", "List"]].map(([k, l]) => <Link key={k} href={`?view=${k}`} aria-current={(k === "board") === board ? "true" : undefined} className="rounded px-3 py-1 aria-[current]:bg-accent aria-[current]:text-accent-foreground">{l}</Link>)}</nav>}
       </PageHeader>
       {!leads.length ? <Empty title="No leads yet">When a customer shares contact details or asks to buy, your agent adds them here.</Empty> : board ? (
-        <div className="flex gap-3 overflow-x-auto pb-3" tabIndex={0} role="region" aria-label="Sales pipeline">
+        <div className="relative flex gap-3 overflow-x-auto pb-3" tabIndex={0} role="region" aria-label="Sales pipeline">
           {STAGES.map((s) => {
             const rows = leads.filter((l) => l.stage === s);
             const value = rows.filter((l) => l.currency === t.workspace.currency).reduce((n, l) => n + Number(l.valueMinor), 0);

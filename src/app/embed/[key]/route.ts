@@ -43,7 +43,7 @@ footer{font-size:12px;color:var(--mut);text-align:center;padding:0 12px 10px}
 <header><div><h1>${esc(theme.title || agent.name)}</h1><p>${esc(theme.subtitle || `AI assistant for ${agent.workspace.name}`)}</p></div><button id="x" type="button" aria-label="Close chat">&times;</button></header>
 <main id="log" role="log" aria-live="polite" aria-label="Conversation"><div id="t" class="m" role="status" aria-label="Typing"><i></i><i></i><i></i></div></main>
 <form id="f"><textarea id="i" rows="1" maxlength="2000" placeholder="Type a message" aria-label="Message" required></textarea><button id="s">Send</button></form>
-<footer>Replies are written by AI and can be wrong. Please don't share passwords or card details.</footer>
+<footer>${agent.workspace.isDemo ? "Demo shop: its products and orders are sample data. " : ""}Replies are written by AI and can be wrong. Please don't share passwords or card details.</footer>
 <script nonce="${nonce}">(function(){
 var C=${config},$=function(i){return document.getElementById(i)},log=$("log"),typing=$("t"),input=$("i"),send=$("s"),seen={},last="",mem=null,busy=false,rated=false,status="AI";
 function token(v){try{if(v)localStorage.setItem(C.store,v);return localStorage.getItem(C.store)||mem}catch(e){if(v)mem=v;return mem}}

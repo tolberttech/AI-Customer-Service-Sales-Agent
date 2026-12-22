@@ -178,7 +178,7 @@ function whatsappText(m: Json): string {
       return String(((i.button_reply ?? i.list_reply ?? {}) as Json).title ?? "");
     }
     case "location": return `[Location: ${get("location").latitude}, ${get("location").longitude}]`;
-    default: return String(get(String(m.type)).caption ?? "") || `[The customer sent a ${m.type} message]`;
+    default: return String(get(String(m.type)).caption ?? "") || `[The customer sent an attachment: ${m.type}]`;
   }
 }
 

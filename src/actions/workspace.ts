@@ -54,7 +54,9 @@ export const createWorkspace = userAction(
         },
       },
     });
-    const trial = await systemDb.plan.findFirst({ where: { trialDays: { gt: 0 } }, orderBy: { sort: "asc" } });
+    // One trial per owner, not one per workspace.
+    const trialled = await systemDb.membership.count({ where: { userId: user.id, role: "OWNER", workspace: { subscription: { trialUsed: true } } } });
+    const trial = trialled ? null : await systemDb.plan.findFirst({ where: { trialDays: { gt: 0 } }, orderBy: { sort: "asc" } });
     if (trial) await startTrial(ws.id, trial.code);
     await audit({ workspaceId: ws.id, actorId: user.id, actorLabel: user.name, action: "workspace.create" });
     redirect(`/app/${slug}/setup`);

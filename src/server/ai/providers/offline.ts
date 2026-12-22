@@ -35,7 +35,7 @@ class OfflineSession implements LlmSession {
     else if (/\b(human|real person|manager|representative)\b/i.test(q)) add("request_human", { reason: "Customer asked for a person" });
     else {
       if (email || phone) {
-        const name = q.match(/(?:my name is|i am|i'm)\s+([A-Z][\w'-]+(?:\s[A-Z][\w'-]+)?)/)?.[1];
+        const name = q.match(/(?:[Mm]y name is|[Ii] am|[Ii]'m)\s+([A-Z][\w'-]+(?:\s[A-Z][\w'-]+)?)/)?.[1];
         add("capture_lead", { name, email, phone, interest: q.slice(0, 200), intent: /buy|order|purchase/i.test(q) ? "high" : "medium" });
       }
       if (/price|cost|how much|buy|have|sell|recommend|product|looking for/i.test(q)) add("search_products", { query: q.slice(0, 200) });
@@ -49,7 +49,7 @@ class OfflineSession implements LlmSession {
       const data = JSON.parse(r.isError ? "{}" : r.output);
       if (r.name === "search_products" && data.products?.length) {
         parts.push(data.products.slice(0, 3).map((p: { name: string; price: string; description: string }) => `${p.name}: ${p.price}. ${p.description}`).join("\n"));
-      } else if (data.message) parts.push(data.message);
+      } else if (data.message && r.name !== "search_products") parts.push(data.message);
     }
     if (!parts.length) {
       const doc = last.match(/<document [^>]*>\n([\s\S]*?)\n<\/document>/)?.[1];

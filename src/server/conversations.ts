@@ -192,10 +192,16 @@ export async function sendStaffMessage(workspaceId: string, conversationId: stri
 
 /** Messages sent by automations and follow-ups. They never interrupt a conversation a person is handling. */
 export async function sendAutomatedMessage(workspaceId: string, conversationId: string, content: string): Promise<string | null> {
-  const c = await systemDb.conversation.findFirstOrThrow({ where: { id: conversationId, workspaceId } });
-  if (c.status === "HUMAN" || c.status === "WAITING") return "A person is handling this conversation";
-  const m = await push(workspaceId, conversationId, { role: "AI", content });
-  const saved = await systemDb.message.findUniqueOrThrow({ where: { id: m.id } });
+  const message = await withTenant(workspaceId, async (db) => {
+    // Same lock as replyToCustomer, so this cannot cross with a staff takeover.
+    const [row] = await db.$queryRaw<{ status: string }[]>`SELECT "status"::text FROM "Conversation" WHERE "id" = ${conversationId} FOR UPDATE`;
+    if (!row) throw new AppError("Conversation not found.", 404);
+    if (row.status === "HUMAN" || row.status === "WAITING") return null;
+    return db.message.create({ data: { workspaceId, conversationId, role: "AI", content } });
+  });
+  if (!message) return "A person is handling this conversation";
+  await deliverMessage(workspaceId, conversationId, message.id, content);
+  const saved = await systemDb.message.findUniqueOrThrow({ where: { id: message.id } });
   return saved.delivery === "failed" ? saved.deliveryError : null;
 }
 

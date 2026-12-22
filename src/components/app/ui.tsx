@@ -16,7 +16,7 @@ export function PageHeader({ title, description, children }: { title: string; de
 
 export function Panel({ title, description, action, className, children, id }: { title?: string; description?: React.ReactNode; action?: React.ReactNode; className?: string; children: React.ReactNode; id?: string }) {
   return (
-    <section id={id} className={cn("rounded-xl border bg-card p-5", className)}>
+    <section id={id} className={cn("min-w-0 rounded-xl border bg-card p-5", className)}>
       {title && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -68,7 +68,7 @@ export const LinkButton = ({ href, variant, size, className, children, ...props 
 
 export function DataTable({ head, children, label }: { head: string[]; children: React.ReactNode; label: string }) {
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card" tabIndex={0} role="region" aria-label={label}>
+    <div className="relative overflow-x-auto rounded-xl border bg-card" tabIndex={0} role="region" aria-label={label}>
       <table className="w-full min-w-[640px] text-sm">
         <thead><tr className="border-b text-left text-muted-foreground">{head.map((h, i) => <th key={i} scope="col" className="px-4 py-3 font-medium whitespace-nowrap">{h || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
         <tbody className="divide-y [&_td]:px-4 [&_td]:py-3 [&_td]:align-top">{children}</tbody>
