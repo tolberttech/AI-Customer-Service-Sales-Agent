@@ -1,11 +1,16 @@
 import { createRequire } from "node:module";
 import path from "node:path";
-import * as cheerio from "cheerio";
+import { Parser } from "htmlparser2";
 import { AppError } from "../errors";
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 const MAX_TEXT = 1_000_000;
 const MAX_OCR_PAGES = 20;
+const MAX_RAW = 4 * MAX_TEXT;
+const MAX_DEPTH = 1000;
+const SKIPPED = new Set(["script", "style", "noscript", "template", "svg", "iframe", "nav", "footer", "form"]);
+const BLOCKS = new Set(["p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "section", "article", "dt", "dd"]);
+const HIDDEN_STYLE = /display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0/i;
 
 export type FileKind = "pdf" | "docx" | "text" | "image";
 export const MIME: Record<FileKind, string> = {
@@ -87,17 +92,36 @@ async function ocr(images: Buffer[]): Promise<string> {
 }
 
 export function htmlToText(html: string): { title: string; text: string } {
-  const $ = cheerio.load(html);
-  const title = $("title").first().text().trim();
-  $("script,style,noscript,template,svg,iframe,nav,footer,form,[hidden],[aria-hidden=true]").remove();
-  $("[style]").each((_, el) => {
-    if (/display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0/i.test($(el).attr("style") ?? "")) $(el).remove();
+  // Streams the page instead of building a tree, so deeply nested pages cannot exhaust the server.
+  let title = "", body = "", main = "", depth = 0, hiddenAt = 0, mainAt = 0, titleAt = 0, titleDone = false, hasMain = false;
+  const write = (text: string) => {
+    if (hiddenAt) return;
+    if (mainAt && main.length < MAX_RAW) main += text;
+    if (body.length < MAX_RAW) body += text;
+  };
+  const parser = new Parser({
+    onopentag(name, attributes) {
+      if (++depth > MAX_DEPTH) throw new AppError("This page's structure is too complex to read.");
+      if (hiddenAt) return;
+      if (name === "title") { if (!titleDone) titleAt = depth; else hiddenAt = depth; return; }
+      if (SKIPPED.has(name) || "hidden" in attributes || attributes["aria-hidden"] === "true" || HIDDEN_STYLE.test(attributes.style ?? "")) { hiddenAt = depth; return; }
+      if (name === "main" && !mainAt) { mainAt = depth; hasMain = true; }
+      if (name === "br") write("\n");
+    },
+    ontext(text) {
+      if (titleAt) { if (title.length < 500) title += text; } else write(text);
+    },
+    onclosetag(name) {
+      if (BLOCKS.has(name)) write("\n");
+      else if (name === "td" || name === "th") write(" ");
+      if (hiddenAt === depth) hiddenAt = 0;
+      if (mainAt === depth) mainAt = 0;
+      if (titleAt === depth) { titleAt = 0; titleDone = true; }
+      depth--;
+    },
   });
-  $("br").replaceWith("\n");
-  $("p,div,li,h1,h2,h3,h4,h5,h6,tr,section,article,dt,dd").append("\n");
-  $("td,th").append(" ");
-  const root = $("main").length ? $("main") : $("body");
-  return { title, text: clean(root.text()) };
+  parser.end(html);
+  return { title: title.trim(), text: clean(hasMain ? main : body) };
 }
 
 function clean(text: string) {

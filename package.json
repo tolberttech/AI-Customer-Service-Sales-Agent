@@ -29,10 +29,10 @@
     "@prisma/client": "^7.10.1",
     "@tesseract.js-data/eng": "^1.0.0",
     "better-auth": "^1.7.31",
-    "cheerio": "^1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cn": "^0.5.2",
+    "htmlparser2": "^12.0.0",
     "lucide-react": "^1.94.0",
     "mammoth": "^1.13.1",
     "next": "16.5.3",
@@ -72,10 +72,6 @@
   "overrides": {
     "playwright-core": "1.63.0",
     "effect": "3.22.6",
-    "mysql2": "3.27.0",
-    "parse5": "8.1.1",
-    "parse5-htmlparser2-tree-adapter": "8.0.2",
-    "parse5-parser-stream": "8.1.1",
-    "css-what": "8.1.0"
+    "mysql2": "3.27.0"
   }
 }
